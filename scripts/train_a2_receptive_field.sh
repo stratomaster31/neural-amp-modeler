@@ -5,6 +5,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 data_config="${DATA_CONFIG:-/home/ignac/nam_data/audios/data.json}"
 output_root="${OUTPUT_ROOT:-$repo_root/../experiments/a2-receptive-field}"
 accelerator="${ACCELERATOR:-auto}"
+python_bin="${PYTHON:-$repo_root/.venv/bin/python}"
+nam_full="${NAM_FULL:-$repo_root/.venv/bin/nam-full}"
 experiment="${1:-}"
 
 experiments=(
@@ -29,6 +31,17 @@ fi
 
 if [[ ! -f "$data_config" ]]; then
   printf 'Data config not found: %s\n' "$data_config" >&2
+  exit 1
+fi
+
+if [[ ! -x "$python_bin" ]]; then
+  python_bin="$(command -v python3 || command -v python || true)"
+fi
+if [[ ! -x "$nam_full" ]]; then
+  nam_full="$(command -v nam-full || true)"
+fi
+if [[ ! -x "$python_bin" || ! -x "$nam_full" ]]; then
+  printf 'Could not find Python and nam-full. Activate the NAM environment or install the package editable.\n' >&2
   exit 1
 fi
 
@@ -69,7 +82,7 @@ for name in "${selected_experiments[@]}"; do
     exit 1
   fi
 
-  "$repo_root/.venv/bin/python" - "$learning_config" \
+  "$python_bin" - "$learning_config" \
     "$temporary_learning_config" "$accelerator" <<'PY'
 import json
 import sys
@@ -85,7 +98,7 @@ PY
   output_dir="$output_root/$name"
   mkdir -p "$output_dir"
   printf '\nTraining %s (accelerator=%s)\n' "$name" "$accelerator"
-  "$repo_root/.venv/bin/nam-full" \
+  "$nam_full" \
     "$data_config" \
     "$model_config" \
     "$temporary_learning_config" \
