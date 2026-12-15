@@ -147,3 +147,48 @@ def test_learning_config_trainer_accepts_pl(path):
         **trainer_kw,
     )
     assert trainer is not None
+
+
+def _packed_receptive_field(model_config):
+    fields = []
+    for submodel in model_config["net"]["config"]["submodels"]:
+        receptive_field = 1
+        for layer in submodel["config"]["layers_configs"]:
+            kernel_sizes = layer.get("kernel_sizes")
+            if kernel_sizes is None:
+                kernel_sizes = [layer.get("kernel_size", 1)] * len(
+                    layer["dilations"]
+                )
+            receptive_field += sum(
+                (kernel_size - 1) * dilation
+                for kernel_size, dilation in zip(
+                    kernel_sizes, layer["dilations"]
+                )
+            )
+            head = layer.get("head")
+            if head is not None:
+                receptive_field += head["kernel_size"] - 1
+        fields.append(receptive_field)
+    assert len(set(fields)) == 1
+    return fields[0]
+
+
+@pytest.mark.parametrize(
+    "experiment,expected_rf",
+    (
+        ("A_reference", 6347),
+        ("B_extended", 13727),
+        ("C_XL", 23722),
+        ("D_XXL", 43727),
+        ("E_capacity", 23722),
+        ("F_convergence", 23722),
+    ),
+)
+def test_a2_phase1_receptive_fields(experiment, expected_rf):
+    path = _CONFIGS_DIR / "experiments" / "a2_receptive_field" / experiment / "model.json"
+    with path.open() as fp:
+        model_config = json.load(fp)
+    assert _packed_receptive_field(model_config) == expected_rf
+
+    model = lightning_module.PackedLightningModule.init_from_config(model_config)
+    assert model.net.receptive_field == expected_rf

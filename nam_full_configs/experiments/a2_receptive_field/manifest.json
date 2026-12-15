@@ -1,0 +1,56 @@
+{
+    "sample_rate": 48000,
+    "baseline_receptive_field": 6347,
+    "baseline_window_ms": 132.20833333333334,
+    "experiments": {
+        "A_reference": {
+            "added_dilations": [],
+            "target_receptive_field": 6347,
+            "target_window_ms": 132.20833333333334,
+            "channels": [3, 8],
+            "epochs": 300
+        },
+        "B_extended": {
+            "added_dilations": [479, 997],
+            "target_receptive_field": 13727,
+            "target_window_ms": 285.9583333333333,
+            "channels": [3, 8],
+            "epochs": 300
+        },
+        "C_XL": {
+            "added_dilations": [479, 997, 1999],
+            "target_receptive_field": 23722,
+            "target_window_ms": 494.1875,
+            "channels": [3, 8],
+            "epochs": 300
+        },
+        "D_XXL": {
+            "added_dilations": [479, 997, 1999, 4001],
+            "target_receptive_field": 43727,
+            "target_window_ms": 910.9583333333334,
+            "channels": [3, 8],
+            "epochs": 300
+        },
+        "E_capacity": {
+            "added_dilations": [479, 997, 1999],
+            "target_receptive_field": 23722,
+            "target_window_ms": 494.1875,
+            "channels": [6, 16],
+            "epochs": 300
+        },
+        "F_convergence": {
+            "added_dilations": [479, 997, 1999],
+            "target_receptive_field": 23722,
+            "target_window_ms": 494.1875,
+            "channels": [3, 8],
+            "epochs": 1000
+        }
+    },
+    "notes": [
+        "The baseline is derived from nam/train/_resources/config_model_packed.json.",
+        "The learning configurations enable epoch checkpointing, so checkpoints at epochs 100, 300, 600, and 1000 are retained for runs that reach them.",
+        "Use ny >= 8192 and batch_size 16 for XL and XXL; reduce batch_size only if workstation VRAM requires it.",
+        "Validate XL and XXL with validation audio substantially longer than receptive_field + ny and keep train/validation splits disjoint.",
+        "Fix seeds and all data, latency, optimizer, and LR settings across A-F."
+    ]
+}
