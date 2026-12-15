@@ -7,6 +7,9 @@ from typing import Optional as _Optional
 import pytest as _pytest
 import torch as _torch
 
+from nam.models.losses import low_end_dynamic_loss as _low_end_dynamic_loss
+from nam.models.losses import low_frequency_bandpass as _low_frequency_bandpass
+from nam.models.losses import rms_envelope as _rms_envelope
 from nam._dependencies.auraloss.freq import (
     MultiResolutionSTFTLoss as _MultiResolutionSTFTLoss,
 )
@@ -141,6 +144,52 @@ def test_custom_losses_init():
     assert loss.ndim == 0
     # Anc coincidentally for this test:
     assert loss.item() == _torch.nn.MSELoss()(preds, targets)
+
+
+@_pytest.mark.parametrize("shape", ((8192,), (3, 8192), (2, 100)))
+def test_low_frequency_bandpass_shapes(shape):
+    x = _torch.randn(shape, requires_grad=True)
+    filtered = _low_frequency_bandpass(x)
+    assert filtered.shape == x.shape
+    filtered.sum().backward()
+    assert x.grad is not None
+    assert _torch.isfinite(x.grad).all()
+
+
+@_pytest.mark.parametrize("shape", ((8192,), (3, 8192), (2, 100)))
+def test_rms_envelope_shapes(shape):
+    x = _torch.randn(shape, requires_grad=True)
+    envelope = _rms_envelope(x, 960)
+    assert envelope.shape == x.shape
+    envelope.sum().backward()
+    assert x.grad is not None
+
+
+def test_low_end_dynamic_loss_gradient_and_config():
+    preds = _torch.randn((3, 8192), requires_grad=True)
+    targets = _torch.randn((3, 8192))
+    band_loss, envelope_loss = _low_end_dynamic_loss(preds, targets)
+    assert band_loss.ndim == 0
+    assert envelope_loss.ndim == 0
+    (band_loss + envelope_loss).backward()
+    assert preds.grad is not None
+    assert _torch.isfinite(preds.grad).all()
+
+    config = _lightning_module.LossConfig.parse_config(
+        {"lambda_b": 0.05, "lambda_e": 0.1}
+    )
+    assert config["lambda_b"] == 0.05
+    assert config["lambda_e"] == 0.1
+
+    obj = _lightning_module.LightningModule(
+        _MockBaseNet(1.0),
+        loss_config=_lightning_module.LossConfig(
+            mse_weight=None, lambda_b=0.05, lambda_e=0.1
+        ),
+    )
+    loss_dict = obj._get_loss_dict(preds.detach(), targets)
+    assert "Low-frequency band ESR" in loss_dict
+    assert "Low-frequency RMS envelope" in loss_dict
 
 
 def _packed_wavenet():

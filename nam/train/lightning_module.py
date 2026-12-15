@@ -39,6 +39,7 @@ from ..models.losses import apply_pre_emphasis_filter as _apply_pre_emphasis_fil
 from ..models.losses import esr as _esr
 from ..models.losses import mse as _mse
 from ..models.losses import mse_fft as _mse_fft
+from ..models.losses import low_end_dynamic_loss as _low_end_dynamic_loss
 from ..models.losses import multi_resolution_stft_loss as _multi_resolution_stft_loss
 from ..models.recurrent import LSTM as _LSTM
 from ..models.wavenet import PackedWaveNet as _PackedWaveNet
@@ -102,6 +103,8 @@ class LossConfig(_InitializableFromConfig):
     pre_emph_mrstft_weight: _Optional[float] = None
     pre_emph_mrstft_coef: _Optional[float] = None
     custom_losses: _Optional[_Dict[str, _CustomLoss]] = None
+    lambda_b: float = 0.0
+    lambda_e: float = 0.0
 
     @classmethod
     def parse_config(cls, config):
@@ -155,8 +158,13 @@ class LossConfig(_InitializableFromConfig):
         custom_losses = parse_custom_losses(config)
         val_loss = parse_val_loss()
         mrstft_weight = get_mrstft_weight()
+        lambda_b = float(config.get("lambda_b", 0.0))
+        lambda_e = float(config.get("lambda_e", 0.0))
+        if lambda_b < 0.0 or lambda_e < 0.0:
+            raise ValueError("lambda_b and lambda_e must be non-negative")
 
         return {
+            "mse_weight": config.get("mse_weight", 1.0),
             "fourier": config.get("fourier", False),
             "mask_first": config.get("mask_first", 0),
             "dc_weight": config.get("dc_weight"),
@@ -167,6 +175,8 @@ class LossConfig(_InitializableFromConfig):
             "pre_emph_mrstft_weight": config.get("pre_emph_mrstft_weight"),
             "pre_emph_mrstft_coef": config.get("pre_emph_mrstft_coef"),
             "custom_losses": custom_losses,
+            "lambda_b": lambda_b,
+            "lambda_e": lambda_e,
         }
 
     def apply_mask(self, *args):
@@ -426,6 +436,26 @@ class LightningModule(_pl.LightningModule, _InitializableFromConfig):
                 preds.mean(dim=mean_dims), targets.mean(dim=mean_dims)
             )
             loss_dict["DC MSE"] = _LossItem(dc_weight, dc_loss)
+
+        lambda_b = self._loss_config.lambda_b
+        lambda_e = self._loss_config.lambda_e
+        if lambda_b > 0.0 or lambda_e > 0.0:
+            sample_rate = (
+                float(self.net.sample_rate)
+                if getattr(self.net, "sample_rate", None) is not None
+                else 48_000.0
+            )
+            band_loss, envelope_loss = _low_end_dynamic_loss(
+                preds, targets, sample_rate=sample_rate
+            )
+            if lambda_b > 0.0:
+                loss_dict["Low-frequency band ESR"] = _LossItem(
+                    lambda_b, band_loss
+                )
+            if lambda_e > 0.0:
+                loss_dict["Low-frequency RMS envelope"] = _LossItem(
+                    lambda_e, envelope_loss
+                )
 
         def get_custom_losses():
             if self._loss_config.custom_losses is None:

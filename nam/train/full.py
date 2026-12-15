@@ -209,6 +209,11 @@ def main(
     no_show: bool = False,
     make_plots=True,
 ):
+    loss_config = learning_config.get("loss")
+    if loss_config is not None:
+        model_config.setdefault("loss", {})
+        model_config["loss"].update(loss_config)
+
     if not outdir.exists():
         raise RuntimeError(f"No output location found at {outdir}")
     # Write

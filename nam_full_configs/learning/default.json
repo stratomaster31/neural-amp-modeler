@@ -11,6 +11,10 @@
         "num_workers": 0
     },
     "val_dataloader": {},
+    "loss": {
+        "lambda_b": 0.0,
+        "lambda_e": 0.0
+    },
     "trainer": {
         "accelerator": "gpu",
         "devices": 1,

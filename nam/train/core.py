@@ -1333,6 +1333,8 @@ def train(
     threshold_esr: _Optional[float] = None,
     user_metadata: _Optional[_UserMetadata] = None,
     fast_dev_run: _Union[bool, int] = False,
+    lambda_b: float = 0.0,
+    lambda_e: float = 0.0,
 ) -> _Optional[TrainOutput]:
     """
     :param input_path: Full path to input file
@@ -1411,6 +1413,11 @@ def train(
         ny,
         batch_size,
     )
+    if lambda_b < 0.0 or lambda_e < 0.0:
+        raise ValueError("lambda_b and lambda_e must be non-negative")
+    model_config.setdefault("loss", {})
+    model_config["loss"]["lambda_b"] = lambda_b
+    model_config["loss"]["lambda_e"] = lambda_e
     assert (
         "fast_dev_run" not in learning_config
     ), "fast_dev_run is set as a kwarg to train()"
