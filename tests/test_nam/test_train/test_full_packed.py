@@ -115,9 +115,14 @@ def test_full_main_exports_packed_slimmable_container(tmp_path):
     x_path, y_path = _write_wav_pair(tmp_path)
     outdir = tmp_path / "out"
     outdir.mkdir()
+    data_config = _data_config(x_path, y_path)
+    data_config["user_metadata"] = {
+        "input_level_dbu": 2.8,
+        "output_level_dbu": 18,
+    }
 
     _full.main(
-        _data_config(x_path, y_path),
+        data_config,
         _model_config(),
         _learning_config(),
         outdir,
@@ -132,6 +137,8 @@ def test_full_main_exports_packed_slimmable_container(tmp_path):
 
     assert model["architecture"] == "SlimmableContainer"
     assert model["weights"] == []
+    assert model["metadata"]["input_level_dbu"] == 2.8
+    assert model["metadata"]["output_level_dbu"] == 18
     submodels = model["config"]["submodels"]
     assert len(submodels) == 2
     assert [entry["model"]["architecture"] for entry in submodels] == [

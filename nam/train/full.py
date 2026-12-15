@@ -25,6 +25,7 @@ from nam.data import Split as _Split
 from nam.data import apply_joint_dataset_hooks as _apply_joint_dataset_hooks
 from nam.data import get_joint_dataset_hooks as _get_joint_dataset_hooks
 from nam.data import init_dataset as _init_dataset
+from nam.models.metadata import UserMetadata as _UserMetadata
 from nam.train import lightning_module as _lightning_module
 from nam.train import util as _util
 from nam.util import filter_warnings as _filter_warnings
@@ -222,6 +223,12 @@ def main(
 
     is_packed = model_config["net"]["name"] == "PackedWaveNet"
     lightning_cls = _util.resolve_lightning_module_class(model_config)
+    user_metadata_config = data_config.get("user_metadata")
+    user_metadata = (
+        None
+        if user_metadata_config is None
+        else _UserMetadata.model_validate(user_metadata_config)
+    )
     model = lightning_cls.init_from_config(model_config)
     # Add receptive field to data config:
     data_config["common"] = data_config.get("common", {})
@@ -325,9 +332,10 @@ def main(
             model.net.export_container(
                 outdir,
                 checkpoint_paths_by_submodel=checkpoint_paths,
+                user_metadata=user_metadata,
             )
         else:
-            model.net.export(outdir)
+            model.net.export(outdir, user_metadata=user_metadata)
 
         # Tear down the datasets
         train_dataloader.dataset.teardown()

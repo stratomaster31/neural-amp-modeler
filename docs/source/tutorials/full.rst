@@ -51,6 +51,10 @@ and editing it to point to your audio files like this:
     how much latency there is, it's usually a good idea to add a few samples 
     just so that the model doesn't need to "predict the future"!
 
+Optional NAM user metadata can also be added at the top level of ``data.json``.
+For example, ``"user_metadata": {"input_level_dbu": 2.8, "output_level_dbu": 18}``
+records the reamp send and return levels in the exported model.
+
 Next, copy to e.g. ``model.json`` a file for whichever model architecture you want to
 use (e.g.
 `nam_full_configs/models/wavenet.json <https://github.com/sdatkinson/neural-amp-modeler/blob/main/nam_full_configs/models/wavenet.json>`_
